@@ -1,0 +1,113 @@
+@{
+    ViewData["Title"] = "Full Month Meal Sheet";
+    var cycle = ViewBag.Cycle as OfficeMealApp.Models.MealCycle;
+    var members = ViewBag.Members as List<OfficeMealApp.Models.User> ?? new List<OfficeMealApp.Models.User>();
+    var dateList = ViewBag.DateList as List<DateTime> ?? new List<DateTime>();
+    var allCycleRecords = ViewBag.AllCycleRecords as List<OfficeMealApp.Models.DailyMealRecord> ?? new List<OfficeMealApp.Models.DailyMealRecord>();
+    var summary = ViewBag.Summary as OfficeMealApp.Services.CycleFinancialSummaryDto;
+}
+
+<div class="row mb-3">
+    <div class="col-12 d-sm-flex align-items-center justify-content-between">
+        <div>
+            <h4 class="mb-0 text-primary fw-bold"><i class="ri-calendar-todo-line me-1"></i> Full Month Meal Sheet (@(cycle?.Name))</h4>
+            <p class="text-muted fs-13 mb-0">Manager full month meal control. Click any cell below to update meal status for any member on any date.</p>
+        </div>
+        <div class="mt-2 mt-sm-0">
+            <span class="badge bg-white text-dark p-2 border fs-12 me-1">Total Meals: <strong class="text-success" id="sheetTotalMeals">@summary?.TotalMealsServed</strong></span>
+            <span class="badge bg-white text-dark p-2 border fs-12">Member Rate: <strong class="text-warning" id="sheetMemberRate">@summary?.MemberMealRate.ToString("N2") TK</strong></span>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <div class="card card-minimal">
+            <div class="card-header bg-white border-bottom d-flex align-items-center justify-content-between">
+                <h6 class="card-title mb-0 text-primary"><i class="ri-table-line me-1"></i> 30-Day Cycle Attendance & Override Matrix</h6>
+                <small class="text-muted">Click green (ON) or red (OFF) badge to toggle status</small>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 600px;">
+                    <table class="table table-bordered table-hover align-middle mb-0 table-month-sheet">
+                        <thead class="table-light sticky-top">
+                            <tr>
+                                <th style="min-width: 160px;" class="text-start">Member Name</th>
+                                @foreach (var d in dateList)
+                                {
+                                    bool isToday = d.Date == DateTime.Today;
+                                    <th class="@(isToday ? "bg-soft-warning text-warning" : "")" style="min-width: 42px;">
+                                        @d.ToString("dd")<br />
+                                        <small class="fw-normal">@d.ToString("ddd").Substring(0, 1)</small>
+                                    </th>
+                                }
+                                <th>Total</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in members)
+                            {
+                                int memberTotalMeals = allCycleRecords.Count(r => r.UserId == m.Id && r.IsActiveMeal);
+                                <tr>
+                                    <td class="text-start fw-bold text-nowrap">
+                                        @m.FullName
+                                        <br /><small class="text-muted fw-normal">@m.EmployeeId</small>
+                                    </td>
+                                    @foreach (var d in dateList)
+                                    {
+                                        var rec = allCycleRecords.FirstOrDefault(r => r.UserId == m.Id && r.Date.Date == d.Date);
+                                        bool isEating = rec != null ? rec.IsActiveMeal : true;
+
+                                        <td>
+                                            <span id="cell_@(m.Id)_@(d.ToString("yyyyMMdd"))" 
+                                                  class="cell-meal-toggle @(isEating ? "on" : "off")" 
+                                                  onclick="toggleCell(@m.Id, '@d.ToString("yyyy-MM-dd")', @(isEating ? "false" : "true"), 'cell_@(m.Id)_@(d.ToString("yyyyMMdd"))')">
+                                                @(isEating ? "ON" : "OFF")
+                                            </span>
+                                        </td>
+                                    }
+                                    <td class="fw-bold text-success" id="memberTotal_@m.Id">@memberTotalMeals</td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        function toggleCell(userId, dateStr, newStatus, cellId) {
+            fetch('/Manager/ToggleCellMeal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `userId=${userId}&date=${dateStr}&isEating=${newStatus}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    const cell = document.getElementById(cellId);
+                    const isEating = data.isEating;
+
+                    cell.className = 'cell-meal-toggle ' + (isEating ? 'on' : 'off');
+                    cell.innerText = isEating ? 'ON' : 'OFF';
+                    cell.setAttribute('onclick', `toggleCell(${userId}, '${dateStr}', ${!isEating}, '${cellId}')`);
+
+                    document.getElementById('sheetTotalMeals').innerText = data.totalMealsServed;
+                    document.getElementById('sheetMemberRate').innerText = data.memberMealRate.toFixed(2) + ' TK';
+
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: data.message,
+                        showConfirmButton: false,
+                        timer: 1500
+                    });
+                }
+            });
+        }
+    </script>
+}

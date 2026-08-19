@@ -1,0 +1,279 @@
+@{
+    ViewData["Title"] = "My Dashboard";
+    var user = ViewBag.User as OfficeMealApp.Models.User;
+    var cycle = ViewBag.Cycle as OfficeMealApp.Models.MealCycle;
+    var financialSummary = ViewBag.FinancialSummary as OfficeMealApp.Services.CycleFinancialSummaryDto;
+    var memberSummary = ViewBag.MemberSummary as OfficeMealApp.Services.MemberSummaryDto;
+    var todayRecord = ViewBag.TodayRecord as OfficeMealApp.Models.DailyMealRecord;
+    var teamMembers = ViewBag.TeamMembers as List<OfficeMealApp.Models.User> ?? new List<OfficeMealApp.Models.User>();
+    var teamTodayRecords = ViewBag.TeamTodayRecords as List<OfficeMealApp.Models.DailyMealRecord> ?? new List<OfficeMealApp.Models.DailyMealRecord>();
+    bool isPastCutoff = (bool)(ViewBag.IsPastCutoff ?? false);
+    var pattern = ViewBag.Pattern as OfficeMealApp.Models.WeeklyMealPattern;
+    var menu = ViewBag.Menu as List<OfficeMealApp.Models.WeeklyMenu> ?? new List<OfficeMealApp.Models.WeeklyMenu>();
+
+    bool isEatingToday = todayRecord != null ? todayRecord.IsActiveMeal : true;
+    int teamTotalEating = teamTodayRecords.Count(r => r.IsActiveMeal);
+}
+
+<div class="row mb-3">
+    <div class="col-12 d-sm-flex align-items-center justify-content-between">
+        <div>
+            <h4 class="mb-0 text-success fw-bold"><i class="ri-user-smile-line me-1"></i> Member Dashboard</h4>
+            <p class="text-muted fs-13 mb-0">Welcome, <strong>@user?.FullName</strong> (@user?.EmployeeId)</p>
+        </div>
+        <div class="mt-2 mt-sm-0">
+            <span class="badge bg-white text-dark p-2 border fs-12">
+                <i class="ri-calendar-event-line text-success me-1"></i> Active Cycle: <strong>@(cycle?.Name ?? "N/A")</strong>
+            </span>
+        </div>
+    </div>
+</div>
+
+<!-- TODAY'S MEAL TOGGLE & PERSONAL SUMMARY -->
+<div class="row">
+    <!-- Today's Meal Status Card -->
+    <div class="col-xl-5 col-md-6 mb-3">
+        <div class="card card-minimal h-100">
+            <div class="card-body text-center p-4">
+                <h6 class="text-muted text-uppercase fs-12 mb-1"><i class="ri-restaurant-line text-success me-1"></i> Today's Meal Status</h6>
+                <p class="text-muted fs-13 mb-3">@DateTime.Today.ToString("dddd, MMMM dd, yyyy")</p>
+
+                <div class="my-3">
+                    <div id="mealToken" class="meal-token-toggle mx-auto @(isEatingToday ? "eating" : "off") @(isPastCutoff ? "locked" : "")" onclick="handleMealToggle()">
+                        <i id="mealTokenIcon" class="@(isEatingToday ? "ri-check-line" : "ri-close-line") me-1 fs-18"></i>
+                        <span id="mealTokenText">@(isEatingToday ? "MEAL ON 🍽️" : "MEAL OFF ❌")</span>
+                    </div>
+                </div>
+
+                @if (isPastCutoff)
+                {
+                    <div class="alert alert-warning p-2 fs-12 mb-0" role="alert">
+                        <i class="ri-lock-2-line me-1 align-middle"></i> Cutoff time (@(cycle?.CutoffTime.ToString(@"hh\:mm")) AM) passed. Switch OFF is locked.
+                    </div>
+                }
+                else
+                {
+                    <p class="text-muted fs-12 mb-0">
+                        <i class="ri-time-line text-warning me-1"></i> Cutoff time: <strong>@(cycle?.CutoffTime.ToString(@"hh\:mm")) AM</strong>
+                    </p>
+                }
+            </div>
+        </div>
+    </div>
+
+    <!-- Personal Ledger & Balance -->
+    <div class="col-xl-7 col-md-6 mb-3">
+        <div class="card card-minimal h-100">
+            <div class="card-body">
+                <div class="d-flex align-items-center justify-content-between mb-3 border-bottom pb-2">
+                    <h6 class="mb-0 text-success fw-bold"><i class="ri-book-read-line me-1"></i> My Meal Ledger</h6>
+                    @if (memberSummary?.NetDue > 0)
+                    {
+                        <span class="stamp-badge stamp-due">NET DUE: @memberSummary?.NetDue.ToString("N2") TK</span>
+                    }
+                    else
+                    {
+                        <span class="stamp-badge stamp-paid">CLEAR / CREDIT: @Math.Abs(memberSummary?.NetDue ?? 0).ToString("N2") TK</span>
+                    }
+                </div>
+
+                <div class="row text-center g-2">
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Meals Eaten</small>
+                            <h4 class="mb-0 text-success fw-bold" id="myTotalMeals">@memberSummary?.TotalMealsCount</h4>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Member Rate</small>
+                            <h4 class="mb-0 text-warning fw-bold"><span id="myMemberRate">@financialSummary?.MemberMealRate.ToString("N2")</span> <small class="fs-11 text-muted">TK</small></h4>
+                        </div>
+                    </div>
+                    <div class="col-4">
+                        <div class="p-2 border rounded bg-light">
+                            <small class="text-muted d-block">Accrued Cost</small>
+                            <h4 class="mb-0 text-danger fw-bold"><span id="myAccruedCost">@memberSummary?.AccruedCost.ToString("N2")</span> <small class="fs-11 text-muted">TK</small></h4>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="d-flex align-items-center justify-content-between mt-3 pt-2 border-top fs-13 text-muted">
+                    <span>Prepaid Deposits: <strong class="text-success">@memberSummary?.TotalDeposits.ToString("N2") TK</strong></span>
+                    <span>Office Subsidy: <strong class="text-info">50% Covered</strong></span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- MIDDLE ROW: TODAY'S TEAM MEALS TRANSPARENCY & WEEKLY PATTERN -->
+<div class="row">
+    <!-- Today's Team Meals Sheet (Him & Others) -->
+    <div class="col-xl-6 mb-3">
+        <div class="card card-minimal">
+            <div class="card-header bg-white border-bottom d-flex align-items-center justify-content-between">
+                <h6 class="card-title mb-0 text-success"><i class="ri-group-line me-1"></i> Today's Office Meal List (@DateTime.Today.ToString("MMM dd"))</h6>
+                <span class="badge bg-success">Today Total: @teamTotalEating Meals</span>
+            </div>
+            <div class="card-body p-0">
+                <div class="table-responsive" style="max-height: 280px;">
+                    <table class="table table-hover table-nowrap mb-0 align-middle">
+                        <thead class="table-light">
+                            <tr>
+                                <th>Emp ID</th>
+                                <th>Member Name</th>
+                                <th>Meal Status</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            @foreach (var m in teamMembers)
+                            {
+                                var rec = teamTodayRecords.FirstOrDefault(r => r.UserId == m.Id);
+                                bool isEating = rec != null ? rec.IsActiveMeal : true;
+                                bool isMe = m.Id == user?.Id;
+
+                                <tr class="@(isMe ? "table-success fw-bold" : "")">
+                                    <td>@m.EmployeeId</td>
+                                    <td>
+                                        @m.FullName
+                                        @if (isMe) { <span class="badge bg-success ms-1">You</span> }
+                                    </td>
+                                    <td>
+                                        @if (isEating)
+                                        {
+                                            <span class="badge bg-success"><i class="ri-check-line me-1"></i> EATING</span>
+                                        }
+                                        else
+                                        {
+                                            <span class="badge bg-danger"><i class="ri-close-line me-1"></i> OFF</span>
+                                        }
+                                    </td>
+                                </tr>
+                            }
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Weekly Pattern & Menu Quick View -->
+    <div class="col-xl-6 mb-3">
+        <div class="card card-minimal mb-3">
+            <div class="card-header bg-white border-bottom">
+                <h6 class="card-title mb-0 text-success"><i class="ri-repeat-2-line me-1"></i> Predefined Weekly Pattern</h6>
+            </div>
+            <div class="card-body">
+                <form asp-action="UpdatePattern" method="post">
+                    <div class="row g-1 text-center mb-3">
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Saturday" value="true" @(pattern?.Saturday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Sat</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Sunday" value="true" @(pattern?.Sunday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Sun</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Monday" value="true" @(pattern?.Monday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Mon</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Tuesday" value="true" @(pattern?.Tuesday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Tue</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Wednesday" value="true" @(pattern?.Wednesday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Wed</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded">
+                                <input class="form-check-input" type="checkbox" name="Thursday" value="true" @(pattern?.Thursday == true ? "checked" : "") />
+                                <div class="fs-12 fw-bold mt-1">Thu</div>
+                            </div>
+                        </div>
+                        <div class="col">
+                            <div class="p-1 border rounded bg-light">
+                                <input class="form-check-input" type="checkbox" name="Friday" value="true" @(pattern?.Friday == true ? "checked" : "") />
+                                <div class="fs-12 text-muted mt-1">Fri</div>
+                            </div>
+                        </div>
+                    </div>
+                    <button type="submit" class="btn btn-sm btn-outline-success w-100"><i class="ri-save-line me-1"></i> Save Recurring Pattern</button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        let currentStatus = @(isEatingToday ? "true" : "false");
+        const isLocked = @(isPastCutoff ? "true" : "false");
+
+        function handleMealToggle() {
+            if (isLocked && currentStatus === false) {
+                Swal.fire({
+                    title: 'Meal Lock Enforced',
+                    text: 'Cutoff time (@(cycle?.CutoffTime.ToString(@"hh\:mm")) AM) passed for today. You cannot switch OFF after cutoff.',
+                    icon: 'warning',
+                    confirmButtonColor: '#059669'
+                });
+                return;
+            }
+
+            const newStatus = !currentStatus;
+
+            fetch('/Member/ToggleTodayMeal', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                body: `isEating=${newStatus}`
+            })
+            .then(res => res.json())
+            .then(data => {
+                if (data.success) {
+                    currentStatus = data.isEating;
+                    const token = document.getElementById('mealToken');
+                    const icon = document.getElementById('mealTokenIcon');
+                    const text = document.getElementById('mealTokenText');
+
+                    if (data.isEating) {
+                        token.className = 'meal-token-toggle mx-auto eating ' + (isLocked ? 'locked' : '');
+                        icon.className = 'ri-check-line me-1 fs-18';
+                        text.innerText = 'MEAL ON 🍽️';
+                    } else {
+                        token.className = 'meal-token-toggle mx-auto off ' + (isLocked ? 'locked' : '');
+                        icon.className = 'ri-close-line me-1 fs-18';
+                        text.innerText = 'MEAL OFF ❌';
+                    }
+
+                    document.getElementById('myTotalMeals').innerText = data.totalMeals;
+                    document.getElementById('myMemberRate').innerText = data.newMemberRate.toFixed(2);
+                    document.getElementById('myAccruedCost').innerText = data.accruedCost.toFixed(2);
+
+                    Swal.fire({
+                        toast: true,
+                        position: 'top-end',
+                        icon: 'success',
+                        title: data.message,
+                        showConfirmButton: false,
+                        timer: 2000
+                    });
+                } else {
+                    Swal.fire({ title: 'Notice', text: data.message, icon: 'warning', confirmButtonColor: '#059669' });
+                }
+            });
+        }
+    </script>
+}

@@ -1,0 +1,137 @@
+@{
+    Layout = null;
+    var demoUsers = ViewBag.DemoUsers as List<OfficeMealApp.Models.User> ?? new List<OfficeMealApp.Models.User>();
+}
+
+<!doctype html>
+<html lang="en" data-layout="vertical" data-topbar="light" data-sidebar="dark" data-sidebar-size="lg" data-bs-theme="light">
+<head>
+    <meta charset="utf-8" />
+    <title>Sign In - Office Meal Ledger System</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta content="Office Meal Ledger Login" name="description" />
+
+    <!-- App Favicon -->
+    <link rel="shortcut icon" href="~/assets/images/favicon.ico">
+    <script src="~/assets/js/layout.js"></script>
+
+    <link href="~/assets/css/bootstrap.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/icons.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/app.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/assets/css/custom.min.css" rel="stylesheet" type="text/css" />
+    <link href="~/css/ledger.css" rel="stylesheet" type="text/css" />
+</head>
+
+<body class="bg-light">
+
+    <div class="auth-page-wrapper pt-5">
+        <!-- Auth Page Content -->
+        <div class="auth-page-content">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="text-center mt-sm-3 mb-4 text-white-50">
+                            <div>
+                                <a href="/" class="d-inline-block auth-logo">
+                                    <span class="fw-bold fs-28 text-success"><i class="ri-restaurant-fill me-2"></i> Office Meal Ledger</span>
+                                </a>
+                            </div>
+                            <p class="mt-2 text-muted fs-15">Daily Meal Management, Rate Calculation & Expense Split System</p>
+                        </div>
+                    </div>
+                </div>
+                <!-- end row -->
+
+                <div class="row justify-content-center">
+                    <div class="col-md-8 col-lg-6 col-xl-5">
+                        <div class="card card-ledger-paper mt-2">
+                            <div class="card-body p-4">
+                                <div class="text-center mt-2">
+                                    <h5 class="text-success fw-bold">Welcome Back !</h5>
+                                    <p class="text-muted">Sign in to manage daily meals and wallet dues.</p>
+                                </div>
+
+                                @if (!ViewData.ModelState.IsValid)
+                                {
+                                    <div class="alert alert-danger" role="alert">
+                                        @Html.ValidationSummary(false, "", new { @class = "mb-0 text-danger" })
+                                    </div>
+                                }
+
+                                <div class="p-2 mt-3">
+                                    <form asp-action="Login" method="post">
+                                        <input type="hidden" name="returnUrl" value="@ViewBag.ReturnUrl" />
+
+                                        <div class="mb-3">
+                                            <label for="emailOrEmpId" class="form-label">Email or Employee ID</label>
+                                            <input type="text" class="form-control" id="emailOrEmpId" name="emailOrEmpId" placeholder="e.g. manager@officemeal.com or EMP-002" required>
+                                        </div>
+
+                                        <div class="mb-3">
+                                            <label class="form-label" for="password-input">Password</label>
+                                            <input type="password" class="form-control" id="password-input" name="password" placeholder="Enter password (Demo: Password123!)" required>
+                                        </div>
+
+                                        <div class="mt-4">
+                                            <button class="btn btn-success w-100 fw-bold" type="submit">Sign In</button>
+                                        </div>
+                                    </form>
+                                </div>
+                            </div>
+                            <!-- end card body -->
+                        </div>
+                        <!-- end card -->
+
+                        <!-- Quick Role Switcher Card for Instant Evaluation -->
+                        <div class="card mt-3 border-dashed">
+                            <div class="card-body">
+                                <h6 class="card-title text-center text-muted mb-3"><i class="ri-flashlight-fill text-warning me-1"></i> Quick Demo Role Switcher</h6>
+                                <p class="text-muted fs-13 text-center mb-3">Click any persona below to log in instantly without typing passwords:</p>
+
+                                <div class="row g-2">
+                                    @foreach (var u in demoUsers.Take(6))
+                                    {
+                                        <div class="col-6">
+                                            <form asp-controller="Auth" asp-action="QuickLogin" method="post">
+                                                <input type="hidden" name="userId" value="@u.Id" />
+                                                <button type="submit" class="btn btn-soft-secondary btn-sm w-100 text-start text-truncate">
+                                                    @if (u.Role == OfficeMealApp.Models.UserRole.Admin) { <span class="badge bg-danger me-1">Admin</span> }
+                                                    else if (u.Role == OfficeMealApp.Models.UserRole.Manager) { <span class="badge bg-warning me-1">Manager</span> }
+                                                    else if (u.IsAssistantManager) { <span class="badge bg-info me-1">Asst</span> }
+                                                    else { <span class="badge bg-success me-1">Member</span> }
+                                                    @u.FullName.Split(' ')[0]
+                                                </button>
+                                            </form>
+                                        </div>
+                                    }
+                                </div>
+                            </div>
+                        </div>
+
+                    </div>
+                </div>
+                <!-- end row -->
+            </div>
+            <!-- end container -->
+        </div>
+        <!-- end auth page content -->
+
+        <!-- footer -->
+        <footer class="footer">
+            <div class="container">
+                <div class="row">
+                    <div class="col-lg-12">
+                        <div class="text-center">
+                            <p class="mb-0 text-muted">&copy; <script>document.write(new Date().getFullYear())</script> Office Meal Ledger App.</p>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </footer>
+        <!-- end Footer -->
+    </div>
+    <!-- end auth-page-wrapper -->
+
+    <script src="~/assets/libs/bootstrap/js/bootstrap.bundle.min.js"></script>
+</body>
+</html>
